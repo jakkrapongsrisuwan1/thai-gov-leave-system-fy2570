@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <base target="_top">
+  <!-- เปลี่ยน href ด้านล่างเป็นลิงก์รูปโลโก้ของหน่วยงานได้ตามต้องการ -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Sarabun', sans-serif; background-color: #f4f6f9; color: #222; }
+    .card { border: none; box-shadow: 0 2px 10px rgba(0,0,0,0.06); border-radius: 10px; }
+    .stat-table th { background-color: #eaf1fb !important; text-align: center; vertical-align: middle; font-size: 0.9rem; }
+    .stat-table td { text-align: center; vertical-align: middle; font-size: 0.95rem; }
+    .badge-pending { background-color: #ffc107; color: #000; }
+    .badge-approved { background-color: #198754; color: #fff; }
+    .badge-rejected { background-color: #dc3545; color: #fff; }
+    .badge-cancelled { background-color: #6c757d; color: #fff; }
+    .badge-cancel-req { background-color: #fd7e14; color: #fff; }
+    .alert-pulse { border-left: 5px solid #dc3545; background: #fff5f5; color: #b02a37; font-weight: 600; }
+    .alert-soft-warn { border-left: 5px solid #fd7e14; background: #fff8f0; color: #b45309; font-weight: 600; }
+    .loading-overlay {
+      position: fixed; inset: 0; background: rgba(255,255,255,0.75);
+      display: none; align-items: center; justify-content: center; z-index: 9999;
+    }
+    .section-title { border-bottom: 2px solid #0d6efd; padding-bottom: 6px; margin-bottom: 16px; color: #0b4db3; font-weight: 700; }
+    .flatpickr-input[readonly] { background-color: #fff !important; cursor: pointer; }
+    .nav-logo-box { height: 34px; width: 34px; display: inline-flex; align-items: center; justify-content: center; background: #fff; border-radius: 8px; }
+    .login-logo-box { height: 68px; width: 68px; display: inline-flex; align-items: center; justify-content: center; background: #eaf1fb; border-radius: 16px; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+
+<div id="loading" class="loading-overlay">
+  <div class="text-center">
+    <div class="spinner-border text-primary" style="width:3rem;height:3rem;"></div>
+    <div class="mt-2 fw-bold text-primary">กำลังดำเนินการ...</div>
+  </div>
+</div>
+
+<!-- Toast แจ้งเตือนมุมขวาล่าง -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 10000;">
+  <div id="appToast" class="toast align-items-center border-0 text-white" role="alert">
+    <div class="d-flex">
+      <div class="toast-body fw-semibold" id="appToastBody"></div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== หน้า LOGIN ==================== -->
+<div id="loginView" class="container py-5" style="max-width: 440px;">
+  <div class="card p-4 mt-4">
+    <div class="text-center mb-4">
+      <!-- โลโก้มาตรฐาน (สามารถแทนที่ด้วยแท็ก <img> โลโก้หน่วยงานของคุณได้) -->
+      <div class="login-logo-box">
+        <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#0d6efd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+          <path d="M9 16l2 2 4-4"></path>
+        </svg>
+      </div>
+      <h4 class="fw-bold text-primary mb-1">ระบบวันลาพนักงาน_ปีงบ2570</h4>
+      <small class="text-muted">เริ่มใช้งาน 01/12/2569 – 30/09/2570</small>
+    </div>
+    <div id="loginError" class="alert alert-danger d-none py-2 small"></div>
+    <form id="loginForm">
+      <div class="mb-3">
+        <label class="form-label fw-semibold">ชื่อ-นามสกุล (ภาษาไทย หรือ อังกฤษ)</label>
+        <input type="text" id="loginName" class="form-control" list="userListOptions" placeholder="พิมพ์ชื่อ หรือเลือกจากรายการ" required>
+        <datalist id="userListOptions"></datalist>
+      </div>
+      <div class="mb-4">
+        <label class="form-label fw-semibold">รหัส PIN</label>
+        <input type="password" id="loginPin" class="form-control" placeholder="กรอกรหัส PIN" inputmode="numeric" required>
+      </div>
+      <button type="submit" class="btn btn-primary w-100 fw-bold py-2">เข้าสู่ระบบ</button>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== หน้าหลักหลังล็อกอิน ==================== -->
+<div id="appView" class="d-none">
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm mb-4">
+    <div class="container-fluid px-4">
+      <span class="navbar-brand fw-bold d-flex align-items-center gap-2">
+        <span class="nav-logo-box">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0d6efd" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+            <path d="M9 16l2 2 4-4"></path>
+          </svg>
+        </span>
+        <span>ระบบวันลาพนักงาน_ปีงบ2570</span>
+      </span>
+      <div class="d-flex align-items-center gap-3 text-white">
+        <span id="navUserInfo" class="small"></span>
+        <button class="btn btn-outline-light btn-sm" onclick="logout()">ออกจากระบบ</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container-fluid px-4 pb-5" style="max-width: 1280px;">
+
+    <!-- ======================== ฝั่งพนักงาน ======================== -->
+    <div id="pane-employee" class="d-none">
+      <div id="empGlobalAlert" class="alert alert-pulse d-none mb-3"></div>
+
+      <!-- ตารางสถิติการลาในปีงบประมาณนี้ -->
+      <div class="card p-3 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+          <h6 class="fw-bold text-primary mb-1">สถิติการลาในปีงบประมาณนี้ (ปีงบประมาณ 2570)</h6>
+          <div class="small">
+            <span class="badge bg-warning text-dark">สีเหลือง = ใกล้ถึงเกณฑ์แนะนำ</span>
+            <span class="badge bg-danger ms-1">สีแดง = เกินเกณฑ์แนะนำ / เต็มโควตา</span>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-bordered stat-table mb-0">
+            <thead>
+              <tr>
+                <th>ประเภทการลา<br><small class="text-muted fw-normal">(เกณฑ์แนะนำ)</small></th>
+                <th>สิทธิการลาสูงสุด</th>
+                <th>สิทธิการลาคงเหลือ</th>
+                <th>ลามาแล้ว<br>(วันทำการ)</th>
+                <th>ลา<br>(รออนุมัติ)</th>
+                <th>ลาครั้งนี้<br>(วันทำการ)</th>
+                <th>รวมเป็น<br>(วันทำการ)</th>
+                <th>สถานะเกณฑ์</th>
+              </tr>
+            </thead>
+            <tbody id="statTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ฟอร์มกรอกข้อมูลการลา -->
+      <div class="card p-4 mb-4">
+        <h6 class="section-title">ข้อมูลการลา</h6>
+        <div id="formHardBlockAlert" class="alert alert-pulse d-none"></div>
+        <div id="formSoftWarnAlert" class="alert alert-soft-warn d-none"></div>
+        <div id="formInfoAlert" class="alert alert-info d-none small"></div>
+
+        <form id="leaveForm">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">ประเภทการลา <span class="text-danger">*</span></label>
+              <select id="fLeaveType" class="form-select" required onchange="handleLeaveTypeChange()">
+                <option value="">--กรุณาเลือก--</option>
+                <option value="ลาป่วย">ลาป่วย</option>
+                <option value="ลากิจ">ลากิจ</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">
+                ผู้ปฏิบัติงานแทน <span id="subReqStar" class="text-danger">*</span>
+                <small id="subHint" class="text-muted fw-normal"></small>
+              </label>
+              <select id="fSubstitute" class="form-select" required></select>
+            </div>
+
+            <div class="col-12">
+              <label class="form-label fw-semibold">เนื่องจาก (เหตุผลการลา) <span class="text-danger">*</span></label>
+              <textarea id="fReason" class="form-control" rows="2" placeholder="ระบุเหตุผลการลา..." required></textarea>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">เริ่มต้นวันที่ (DD/MM/YYYY) <span class="text-danger">*</span></label>
+              <input type="text" id="fStartDate" class="form-control" placeholder="เลือกวันที่เริ่มต้น" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">สิ้นสุดวันที่ (DD/MM/YYYY) <span class="text-danger">*</span></label>
+              <input type="text" id="fEndDate" class="form-control" placeholder="เลือกวันที่สิ้นสุด" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">รวมระยะเวลาทำการ (วัน)</label>
+              <input type="text" id="fWorkingDays" class="form-control bg-light fw-bold text-primary" readonly value="0">
+            </div>
+
+            <div class="col-md-6">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="fStartHalfPM" onchange="handleHalfToggle('PM')">
+                <label class="form-check-label" for="fStartHalfPM">ครึ่งวันบ่าย (วันเริ่มต้น — กรณีเต็มวันไม่ต้องเลือก)</label>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="fEndHalfAM" onchange="handleHalfToggle('AM')">
+                <label class="form-check-label" for="fEndHalfAM">ครึ่งวันเช้า (วันสิ้นสุด — กรณีเต็มวันไม่ต้องเลือก)</label>
+              </div>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">ติดต่อระหว่างลา (เบอร์โทร / Line) <span class="text-danger">*</span></label>
+              <input type="text" id="fContact" class="form-control" placeholder="ระบุเบอร์โทรหรือช่องทางติดต่อ" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">
+                แนบไฟล์ (ใบรับรองแพทย์ / เอกสารประกอบ)
+                <span id="certRequiredBadge" class="badge bg-danger d-none ms-1">บังคับแนบใบรับรองแพทย์</span>
+              </label>
+              <input type="file" id="fFile" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
+              <div class="form-text">รองรับ PDF, JPG, PNG ขนาดไม่เกิน 5 MB</div>
+            </div>
+
+            <div class="col-12 text-end mt-3">
+              <button type="submit" id="btnSubmitLeave" class="btn btn-primary px-4 fw-bold">ส่งใบลาเพื่อขออนุมัติ</button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- ประวัติการลาและการอนุมัติของพนักงาน -->
+      <div class="card p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 class="section-title mb-0">ประวัติการยื่นใบลาและการอนุมัติของฉัน</h6>
+          <button class="btn btn-outline-primary btn-sm" onclick="refreshData(false)">รีเฟรชสถานะ</button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle small">
+            <thead class="table-light">
+              <tr>
+                <th>วันที่ยื่น</th>
+                <th>ประเภท</th>
+                <th>ช่วงวันที่ลา (DD/MM/YYYY)</th>
+                <th class="text-center">วันทำการ</th>
+                <th class="text-center">นับใบลา</th>
+                <th class="text-center">ลาต่อเนื่อง</th>
+                <th>สถานะอนุมัติ</th>
+                <th>ผู้อนุมัติ / หมายเหตุ</th>
+                <th class="text-center">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="myHistoryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================== ฝั่งแอดมิน ======================== -->
+    <div id="pane-admin" class="d-none">
+      <!-- กล่องแจ้งเตือนรายการรออนุมัติ -->
+      <div class="card p-4 mb-4 border-start border-4 border-warning">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 class="fw-bold text-dark mb-0">
+            กล่องแจ้งเตือนรายการรอดำเนินการ <span id="adminPendingBadge" class="badge bg-danger ms-1">0</span>
+          </h6>
+          <button class="btn btn-outline-primary btn-sm" onclick="refreshData(true)">รีเฟรชข้อมูล (อัปเดตชีตล่าสุด)</button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle small mb-0">
+            <thead class="table-warning">
+              <tr>
+                <th>วันที่ยื่น</th>
+                <th>พนักงาน</th>
+                <th>รายการ / ประเภท</th>
+                <th>วันที่ลา (DD/MM/YYYY)</th>
+                <th class="text-center">วันทำการ</th>
+                <th>แจ้งเตือน / เงื่อนไขพิเศษ</th>
+                <th class="text-center">ดำเนินการ</th>
+              </tr>
+            </thead>
+            <tbody id="adminPendingBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ตารางภาพรวมพนักงานทุกคน -->
+      <div class="card p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+          <h6 class="section-title mb-0">ภาพรวมสถิติการลาของพนักงาน — ปีงบประมาณ 2570</h6>
+          <div class="small">
+            <span class="badge bg-warning text-dark">เหลือง: ใกล้ถึงเกณฑ์ (ป่วย ≥ 16 / กิจ ≥ 8 / ใบลา ≥ 8)</span>
+            <span class="badge bg-danger ms-1">แดง: เกินเกณฑ์ (ป่วย > 20 / กิจ > 10 / ใบลา > 10) หรือเต็มโควตา</span>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-bordered table-hover align-middle small text-center">
+            <thead class="table-primary">
+              <tr>
+                <th class="text-start">ชื่อ-นามสกุล</th>
+                <th>ลาป่วย (ใช้ / คงเหลือ)<br><small class="fw-normal text-muted">ไม่ควรเกิน 20 วัน</small></th>
+                <th>ลากิจ (ใช้ / คงเหลือ)<br><small class="fw-normal text-muted">ไม่ควรเกิน 10 วัน</small></th>
+                <th>ลาต่อเนื่อง<br><small class="fw-normal text-muted">สูงสุด 2 ครั้ง</small></th>
+                <th>รวมใบลา<br><small class="fw-normal text-muted">ไม่ควรเกิน 10 (สูงสุด 20)</small></th>
+                <th>รออนุมัติ<br>(ใบ)</th>
+                <th>สถานะเกณฑ์</th>
+              </tr>
+            </thead>
+            <tbody id="adminOverviewBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ประวัติการลาทั้งหมดของทีม -->
+      <div class="card p-4">
+        <h6 class="section-title">ประวัติใบลาทั้งหมดในระบบ</h6>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle small">
+            <thead class="table-light">
+              <tr>
+                <th>เลขที่ใบลา</th>
+                <th>พนักงาน</th>
+                <th>ประเภท</th>
+                <th>วันที่ลา (DD/MM/YYYY)</th>
+                <th class="text-center">วันทำการ</th>
+                <th class="text-center">ลาต่อเนื่อง</th>
+                <th>สถานะ</th>
+                <th class="text-center">รายละเอียด</th>
+              </tr>
+            </thead>
+            <tbody id="adminAllHistoryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== Modal ยกเลิกใบลา (ฝั่งพนักงาน) ==================== -->
+<div class="modal fade" id="cancelModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-warning text-dark">
+        <h6 class="modal-title fw-bold" id="cModalTitle">ยกเลิกใบลา</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small mb-2" id="cModalDesc"></p>
+        <div class="mb-2">
+          <label class="form-label fw-semibold small">เหตุผลการยกเลิก <span id="cReasonReq" class="text-danger">*</span></label>
+          <input type="text" id="cReasonInput" class="form-control form-control-sm" placeholder="ระบุเหตุผล เช่น เปลี่ยนแผนงาน / มาทำงานตามปกติ">
+        </div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">ปิด</button>
+        <button type="button" class="btn btn-danger btn-sm fw-bold" onclick="confirmEmployeeCancel()">ยืนยันการยกเลิก</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== Modal ดูรายละเอียดและกดอนุมัติ (ฝั่งแอดมิน) ==================== -->
+<div class="modal fade" id="detailModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h6 class="modal-title fw-bold">รายละเอียดใบลา <span id="mReqId"></span></h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="mWarningBox" class="alert alert-pulse d-none"></div>
+        <div class="row g-2 small mb-3" id="mDetailsContent"></div>
+        <hr>
+        <div id="mActionContainer" class="d-none">
+          <label class="form-label fw-semibold small">หมายเหตุแอดมิน (ถ้ามี)</label>
+          <input type="text" id="mAdminNote" class="form-control form-control-sm mb-3" placeholder="ระบุหมายเหตุเพิ่มเติม...">
+          <div class="d-flex justify-content-end gap-2" id="mActionButtons"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script>
+  let APP = null;
+  let currentModalReqId = null;
+  let currentCancelReq = null;
+  let detailModalInstance = null;
+  let cancelModalInstance = null;
+  let toastInstance = null;
+  let fpStart = null;
+  let fpEnd = null;
+
+  window.onload = function() {
+    detailModalInstance = new bootstrap.Modal(document.getElementById('detailModal'));
+    cancelModalInstance = new bootstrap.Modal(document.getElementById('cancelModal'));
+    toastInstance = new bootstrap.Toast(document.getElementById('appToast'), { delay: 3500 });
+
+    google.script.run.withSuccessHandler(list => {
+      const dl = document.getElementById('userListOptions');
+      dl.innerHTML = list.map(u => `<option value="${u.nameTH}">${u.nameEN}</option>`).join('');
+    }).getUserNamesForLogin();
+
+    const savedUid = sessionStorage.getItem('leave_uid');
+    if (savedUid) {
+      showLoading(true);
+      google.script.run.withSuccessHandler(res => {
+        showLoading(false);
+        if (res && res.success) initApp(res);
+      }).getAppData(savedUid, false);
+    }
+  };
+
+  function showLoading(flag) {
+    document.getElementById('loading').style.display = flag ? 'flex' : 'none';
+  }
+
+  function showToast(msg, type = 'success') {
+    const el = document.getElementById('appToast');
+    el.className = `toast align-items-center border-0 text-white bg-${type === 'error' ? 'danger' : 'success'}`;
+    document.getElementById('appToastBody').textContent = msg;
+    toastInstance.show();
+  }
+
+  document.getElementById('loginForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const name = document.getElementById('loginName').value;
+    const pin = document.getElementById('loginPin').value;
+    document.getElementById('loginError').classList.add('d-none');
+    showLoading(true);
+    google.script.run.withSuccessHandler(res => {
+      showLoading(false);
+      if (res && res.success) {
+        sessionStorage.setItem('leave_uid', res.user.userId);
+        initApp(res);
+      } else {
+        const err = document.getElementById('loginError');
+        err.textContent = (res && res.message) ? res.message : 'ไม่สามารถเข้าสู่ระบบได้';
+        err.classList.remove('d-none');
+      }
+    }).loginUser(name, pin);
+  });
+
+  function logout() {
+    sessionStorage.removeItem('leave_uid');
+    APP = null;
+    document.getElementById('appView').classList.add('d-none');
+    document.getElementById('loginView').classList.remove('d-none');
+    document.getElementById('loginPin').value = '';
+  }
+
+  function refreshData(forceRefresh) {
+    if (!APP) return;
+    showLoading(true);
+    google.script.run.withSuccessHandler(res => {
+      showLoading(false);
+      if (res && res.success) {
+        initApp(res);
+        showToast('อัปเดตข้อมูลล่าสุดเรียบร้อยแล้ว');
+      }
+    }).getAppData(APP.user.userId, !!forceRefresh);
+  }
+
+  function initDatePickers(minD, maxD) {
+    if (fpStart) fpStart.destroy();
+    if (fpEnd) fpEnd.destroy();
+
+    const commonCfg = {
+      dateFormat: 'Y-m-d',
+      altInput: true,
+      altFormat: 'd/m/Y',
+      minDate: minD,
+      maxDate: maxD,
+      allowInput: false
+    };
+
+    fpStart = flatpickr('#fStartDate', {
+      ...commonCfg,
+      onChange: function(selectedDates, dateStr) {
+        if (dateStr) {
+          fpEnd.set('minDate', dateStr);
+          const curEnd = document.getElementById('fEndDate').value;
+          if (!curEnd || curEnd < dateStr) fpEnd.setDate(dateStr, false);
+        }
+        updateLivePreview();
+      }
+    });
+
+    fpEnd = flatpickr('#fEndDate', {
+      ...commonCfg,
+      onChange: function() { updateLivePreview(); }
+    });
+  }
+
+  function initApp(data) {
+    APP = data;
+    document.getElementById('loginView').classList.add('d-none');
+    document.getElementById('appView').classList.remove('d-none');
+    document.getElementById('navUserInfo').textContent = `${APP.user.nameTH} (${APP.user.position})`;
+
+    if (APP.user.role === 'ADMIN') {
+      document.getElementById('pane-employee').classList.add('d-none');
+      document.getElementById('pane-admin').classList.remove('d-none');
+      renderAdminDashboard();
+    } else {
+      document.getElementById('pane-admin').classList.add('d-none');
+      document.getElementById('pane-employee').classList.remove('d-none');
+
+      const minD = APP.settings.START_DATE || '2026-12-01';
+      const maxD = APP.settings.END_DATE || '2027-09-30';
+      initDatePickers(minD, maxD);
+
+      const subSel = document.getElementById('fSubstitute');
+      subSel.innerHTML = '<option value="">--เลือกผู้ปฏิบัติงานแทน--</option>' +
+        APP.colleagues
+          .filter(c => c.userId !== APP.user.userId)
+          .map(c => `<option value="${c.nameTH}">${c.nameTH}</option>`).join('');
+
+      handleLeaveTypeChange();
+      renderEmployeeDashboard();
+    }
+  }
+
+  function handleLeaveTypeChange() {
+    const type = document.getElementById('fLeaveType').value;
+    const subSel = document.getElementById('fSubstitute');
+    const star = document.getElementById('subReqStar');
+    const hint = document.getElementById('subHint');
+
+    if (type === 'ลาป่วย') {
+      subSel.value = '';
+      subSel.disabled = true;
+      subSel.required = false;
+      star.classList.add('d-none');
+      hint.textContent = '(ลาป่วยไม่ต้องระบุผู้ปฏิบัติงานแทน)';
+    } else {
+      subSel.disabled = false;
+      subSel.required = true;
+      star.classList.remove('d-none');
+      hint.textContent = type === 'ลากิจ' ? '(บังคับระบุ)' : '';
+    }
+    updateLivePreview();
+  }
+
+  function parseYMD(s) { const p = s.split('-').map(Number); return new Date(p[0], p[1]-1, p[2]); }
+  function fmtYMD(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+  function fmtDDMMYYYY(s) { if (!s) return '-'; const p = s.split('-'); return `${p[2]}/${p[1]}/${p[0]}`; }
+  function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()+n); }
+  function isWknd(d) { return d.getDay()===0 || d.getDay()===6; }
+  function isWD(d) { return !isWknd(d) && !APP.holidays[fmtYMD(d)]; }
+
+  function calcWD(sStr, eStr, pm, am) {
+    if (!sStr || !eStr) return 0;
+    const s = parseYMD(sStr), e = parseYMD(eStr);
+    if (e < s) return 0;
+    let c = 0, cur = new Date(s);
+    while (cur <= e) { if (isWD(cur)) c++; cur = addDays(cur, 1); }
+    if (c === 0) return 0;
+    if (sStr === eStr) return (pm || am) ? 0.5 : 1;
+    if (pm && isWD(s)) c -= 0.5;
+    if (am && isWD(e)) c -= 0.5;
+    return Math.max(0, c);
+  }
+
+  function checkCont(sStr, eStr) {
+    if (!sStr || !eStr) return { isContinuous: false, detail: '' };
+    const s = parseYMD(sStr), e = parseYMD(eStr), m = [];
+    let cur = new Date(s);
+    while (cur <= e) { const k = fmtYMD(cur); if (APP.holidays[k]) m.push(APP.holidays[k]); cur = addDays(cur, 1); }
+    let b = addDays(s, -1);
+    for (let i=0; i<15; i++) { const k = fmtYMD(b); if (APP.holidays[k]) { m.push(APP.holidays[k]); break; } if (isWknd(b)) { b = addDays(b,-1); continue; } break; }
+    let f = addDays(e, 1);
+    for (let i=0; i<15; i++) { const k = fmtYMD(f); if (APP.holidays[k]) { m.push(APP.holidays[k]); break; } if (isWknd(f)) { f = addDays(f,1); continue; } break; }
+    const u = [...new Set(m)];
+    return { isContinuous: u.length > 0, detail: u.join(', ') };
+  }
+
+  function getAdjacentSickInfo(sStr, eStr) {
+    if (!sStr || !eStr) return null;
+    let prev = addDays(parseYMD(sStr), -1);
+    for (let i=0; i<30; i++) { if (isWD(prev)) break; prev = addDays(prev, -1); }
+    let next = addDays(parseYMD(eStr), 1);
+    for (let i=0; i<30; i++) { if (isWD(next)) break; next = addDays(next, 1); }
+    const prevStr = fmtYMD(prev), nextStr = fmtYMD(next);
+
+    const activeStatuses = ['รออนุมัติ', 'อนุมัติแล้ว', 'ขอยกเลิก (รออนุมัติ)'];
+    const active = APP.myRequests.filter(r => r.leaveType === 'ลาป่วย' && activeStatuses.includes(r.status));
+    const adj = active.filter(r => r.endDate === prevStr || r.startDate === nextStr);
+    if (adj.length === 0) return null;
+    const grpId = adj[0].chainGroupId || adj[0].requestId;
+    const sameGrp = active.filter(r => r.chainGroupId === grpId);
+    const prevDays = sameGrp.reduce((s, r) => s + r.workingDays, 0);
+    const hasCert = sameGrp.some(r => r.attachmentUrl !== '');
+    return { grpId, prevDays, hasCert };
+  }
+
+  function handleHalfToggle(which) {
+    const s = document.getElementById('fStartDate').value;
+    const e = document.getElementById('fEndDate').value;
+    if (s && s === e) {
+      if (which === 'PM' && document.getElementById('fStartHalfPM').checked) document.getElementById('fEndHalfAM').checked = false;
+      if (which === 'AM' && document.getElementById('fEndHalfAM').checked) document.getElementById('fStartHalfPM').checked = false;
+    }
+    updateLivePreview();
+  }
+
+  function updateLivePreview() {
+    if (!APP || APP.user.role === 'ADMIN') return;
+    const type = document.getElementById('fLeaveType').value;
+    const s = document.getElementById('fStartDate').value;
+    const e = document.getElementById('fEndDate').value;
+    const pm = document.getElementById('fStartHalfPM').checked;
+    const am = document.getElementById('fEndHalfAM').checked;
+
+    const wd = calcWD(s, e, pm, am);
+    document.getElementById('fWorkingDays').value = wd;
+
+    const cont = wd > 0 ? checkCont(s, e) : { isContinuous: false, detail: '' };
+    const adjSick = (type === 'ลาป่วย' && wd > 0) ? getAdjacentSickInfo(s, e) : null;
+    const slipAdd = wd > 0 ? (adjSick ? 0 : 1) : 0;
+    const totalSickChain = adjSick ? (adjSick.prevDays + wd) : wd;
+
+    renderStatTable(type, wd, slipAdd, cont.isContinuous);
+
+    const needCert = (type === 'ลาป่วย' && totalSickChain >= 3 && !(adjSick && adjSick.hasCert));
+    document.getElementById('certRequiredBadge').classList.toggle('d-none', !needCert);
+    document.getElementById('fFile').required = needCert;
+
+    const hardBlocks = [];
+    const softWarns = [];
+    const infos = [];
+    const st = APP.myStats;
+
+    if (adjSick) infos.push(`ตรวจพบการลาป่วยติดวันทำการกับใบลาเดิม (${adjSick.grpId}) ระบบจะรวบเป็น 1 ใบลาเดิม (รวมติดกัน ${totalSickChain} วันทำการ)`);
+    if (cont.isContinuous) infos.push(`รายการนี้เข้าเกณฑ์ "ลาต่อเนื่อง" (ติดวันหยุด: ${cont.detail})`);
+
+    const totalSlipsAfter = st.slips.approved + st.slips.pending + slipAdd;
+    const totalContAfter = st.continuous.approved + st.continuous.pending + ((cont.isContinuous && slipAdd > 0) ? 1 : 0);
+    const totalSickAfter = st.sick.approved + st.sick.pending + (type === 'ลาป่วย' ? wd : 0);
+    const totalPersonalAfter = st.personal.approved + st.personal.pending + (type === 'ลากิจ' ? wd : 0);
+
+    if (totalSlipsAfter > st.slips.quota) hardBlocks.push(`จำนวนใบลารวมเกินโควตาสูงสุด (${totalSlipsAfter}/${st.slips.quota} ใบ) ไม่สามารถยื่นลาได้`);
+    if (cont.isContinuous && totalContAfter > st.continuous.quota) hardBlocks.push(`สิทธิ์ลาต่อเนื่องติดวันหยุดครบโควตาสูงสุด (${st.continuous.quota} ครั้ง) แล้ว ไม่สามารถยื่นลาได้`);
+    if (type === 'ลาป่วย' && totalSickAfter > st.sick.quota) hardBlocks.push(`วันลาป่วยเกินสิทธิ์สูงสุด (${st.sick.quota} วัน) ไม่สามารถยื่นลาได้`);
+    if (type === 'ลากิจ' && totalPersonalAfter > st.personal.quota) hardBlocks.push(`วันลากิจเกินสิทธิ์สูงสุด (${st.personal.quota} วัน) ไม่สามารถยื่นลาได้`);
+
+    if (type === 'ลาป่วย' && totalSickAfter > st.sick.warnLimit) {
+      softWarns.push(`⚠️ แจ้งเตือน: วันลาป่วยรวมของคุณจะเกินเกณฑ์แนะนำ (${totalSickAfter}/${st.sick.warnLimit} วัน)`);
+    }
+    if (type === 'ลากิจ' && totalPersonalAfter > st.personal.warnLimit) {
+      softWarns.push(`⚠️ แจ้งเตือน: วันลากิจรวมของคุณจะเกินเกณฑ์แนะนำ (${totalPersonalAfter}/${st.personal.warnLimit} วัน)`);
+    }
+    if (slipAdd > 0 && totalSlipsAfter > st.slips.warnLimit && totalSlipsAfter <= st.slips.quota) {
+      softWarns.push(`⚠️ แจ้งเตือน: จำนวนใบลารวมของคุณจะเกินเกณฑ์แนะนำ (${totalSlipsAfter}/${st.slips.warnLimit} ใบ)`);
+    }
+
+    const hbEl = document.getElementById('formHardBlockAlert');
+    hbEl.innerHTML = '⛔ ' + hardBlocks.join('<br>⛔ ');
+    hbEl.classList.toggle('d-none', hardBlocks.length === 0);
+    document.getElementById('btnSubmitLeave').disabled = hardBlocks.length > 0;
+
+    const swEl = document.getElementById('formSoftWarnAlert');
+    swEl.innerHTML = softWarns.join('<br>');
+    swEl.classList.toggle('d-none', softWarns.length === 0);
+
+    const infoEl = document.getElementById('formInfoAlert');
+    infoEl.innerHTML = infos.join('<br>');
+    infoEl.classList.toggle('d-none', infos.length === 0);
+  }
+
+  function getWarnStatus(used, warnLimit, maxQuota) {
+    if (used >= maxQuota) return { rowCls: 'table-danger', badge: '<span class="badge bg-danger">เต็มโควตาแล้ว</span>' };
+    if (warnLimit && used > warnLimit) return { rowCls: 'table-danger', badge: `<span class="badge bg-danger">เกินเกณฑ์ (>${warnLimit})</span>` };
+    if (warnLimit && used >= Math.floor(warnLimit * 0.8)) return { rowCls: 'table-warning', badge: `<span class="badge bg-warning text-dark">ใกล้ถึงเกณฑ์</span>` };
+    return { rowCls: '', badge: '<span class="badge bg-success">ปกติ</span>' };
+  }
+
+  function renderStatTable(curType = '', curWD = 0, curSlip = 0, curCont = false) {
+    const st = APP.myStats;
+    const sickCur = curType === 'ลาป่วย' ? curWD : 0;
+    const persCur = curType === 'ลากิจ' ? curWD : 0;
+    const contCur = (curCont && curSlip > 0) ? 1 : 0;
+
+    const sickTot = st.sick.approved + st.sick.pending + sickCur;
+    const persTot = st.personal.approved + st.personal.pending + persCur;
+    const contTot = st.continuous.approved + st.continuous.pending + contCur;
+    const slipTot = st.slips.approved + st.slips.pending + curSlip;
+
+    const rows = [
+      {
+        label: `ลาป่วย<div class="text-muted fw-normal" style="font-size:0.78rem">ไม่ควรเกิน ${st.sick.warnLimit} วัน</div>`,
+        quota: st.sick.quota, rem: st.sick.remaining, app: st.sick.approved, pen: st.sick.pending, cur: sickCur, tot: sickTot,
+        status: getWarnStatus(sickTot, st.sick.warnLimit, st.sick.quota)
+      },
+      {
+        label: `ลากิจ<div class="text-muted fw-normal" style="font-size:0.78rem">ไม่ควรเกิน ${st.personal.warnLimit} วัน</div>`,
+        quota: st.personal.quota, rem: st.personal.remaining, app: st.personal.approved, pen: st.personal.pending, cur: persCur, tot: persTot,
+        status: getWarnStatus(persTot, st.personal.warnLimit, st.personal.quota)
+      },
+      {
+        label: `ลาต่อเนื่อง<div class="text-muted fw-normal" style="font-size:0.78rem">ติดวันหยุดนักขัตฤกษ์</div>`,
+        quota: `${st.continuous.quota} ครั้ง`, rem: st.continuous.remaining, app: st.continuous.approved, pen: st.continuous.pending, cur: contCur, tot: contTot,
+        status: getWarnStatus(contTot, null, st.continuous.quota)
+      },
+      {
+        label: `รวมใบลา (กิจ+ป่วย)<div class="text-muted fw-normal" style="font-size:0.78rem">ไม่ควรเกิน ${st.slips.warnLimit} ใบ</div>`,
+        quota: `${st.slips.quota} ใบ`, rem: `${st.slips.remaining} ใบ`, app: `${st.slips.approved} ใบ`, pen: `${st.slips.pending} ใบ`, cur: `${curSlip} ใบ`, tot: `${slipTot} ใบ`,
+        status: getWarnStatus(slipTot, st.slips.warnLimit, st.slips.quota)
+      }
+    ];
+
+    document.getElementById('statTableBody').innerHTML = rows.map(r => `
+      <tr class="${r.status.rowCls}">
+        <td class="fw-semibold">${r.label}</td>
+        <td>${r.quota}</td>
+        <td class="fw-bold text-primary">${r.rem}</td>
+        <td>${r.app}</td>
+        <td class="text-warning-emphasis">${r.pen}</td>
+        <td class="text-success fw-bold">${r.cur}</td>
+        <td class="fw-bold">${r.tot}</td>
+        <td>${r.status.badge}</td>
+      </tr>
+    `).join('');
+  }
+
+  function renderEmployeeDashboard() {
+    renderStatTable();
+    const st = APP.myStats;
+    const gAlerts = [];
+    const slipTotal = st.slips.approved + st.slips.pending;
+    if ((st.sick.approved + st.sick.pending) > st.sick.warnLimit) gAlerts.push(`วันลาป่วยเกินเกณฑ์แนะนำ (${st.sick.approved + st.sick.pending}/${st.sick.warnLimit} วัน)`);
+    if ((st.personal.approved + st.personal.pending) > st.personal.warnLimit) gAlerts.push(`วันลากิจเกินเกณฑ์แนะนำ (${st.personal.approved + st.personal.pending}/${st.personal.warnLimit} วัน)`);
+    if (slipTotal >= st.slips.quota) gAlerts.push(`ใช้สิทธิ์ใบลารวมครบโควตาสูงสุด (${st.slips.quota} ใบ) แล้ว`);
+    else if (slipTotal > st.slips.warnLimit) gAlerts.push(`จำนวนใบลารวมเกินเกณฑ์แนะนำ (${slipTotal}/${st.slips.warnLimit} ใบ)`);
+    if ((st.continuous.approved + st.continuous.pending) >= st.continuous.quota) gAlerts.push(`ใช้สิทธิ์ลาต่อเนื่องครบโควตาสูงสุด (${st.continuous.quota} ครั้ง) แล้ว`);
+
+    const gEl = document.getElementById('empGlobalAlert');
+    gEl.innerHTML = '🚨 ' + gAlerts.join(' | ');
+    gEl.classList.toggle('d-none', gAlerts.length === 0);
+
+    const tbody = document.getElementById('myHistoryBody');
+    if (APP.myRequests.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-3">ยังไม่มีประวัติการยื่นใบลา</td></tr>';
+      return;
+    }
+    tbody.innerHTML = APP.myRequests.map(r => {
+      let actionBtn = '-';
+      if (r.status === 'รออนุมัติ') {
+        actionBtn = `<button class="btn btn-outline-danger btn-sm py-0 px-2" onclick="openCancelModal('${r.requestId}', 'รออนุมัติ')">ยกเลิก</button>`;
+      } else if (r.status === 'อนุมัติแล้ว') {
+        actionBtn = `<button class="btn btn-outline-warning text-dark btn-sm py-0 px-2" onclick="openCancelModal('${r.requestId}', 'อนุมัติแล้ว')">ขอยกเลิก</button>`;
+      }
+      return `
+        <tr class="${r.status === 'ยกเลิกแล้ว' ? 'text-muted' : ''}">
+          <td>${r.submittedAt}</td>
+          <td><span class="fw-semibold">${r.leaveType}</span><div class="text-muted" style="font-size:0.78rem">${r.reason}</div></td>
+          <td>${fmtDDMMYYYY(r.startDate)} – ${fmtDDMMYYYY(r.endDate)}</td>
+          <td class="text-center fw-bold">${r.workingDays}</td>
+          <td class="text-center">${r.slipCount === 0 ? '<span class="badge bg-info text-dark">รวบใบเดิม</span>' : r.slipCount}</td>
+          <td class="text-center">${r.isContinuousHoliday ? '<span class="badge bg-warning text-dark">ต่อเนื่อง</span>' : '-'}</td>
+          <td>
+            ${statusBadge(r.status)}
+            ${r.warningFlags ? `<div class="text-danger mt-1" style="font-size:0.75rem">⚠️ ${r.warningFlags}</div>` : ''}
+          </td>
+          <td>
+            ${r.approverName ? `<div>${r.approverName} (${r.approvedAt})</div>` : '-'}
+            ${r.adminNote ? `<div class="text-muted">หมายเหตุ: ${r.adminNote}</div>` : ''}
+          </td>
+          <td class="text-center">${actionBtn}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function statusBadge(st) {
+    if (st === 'อนุมัติแล้ว') return '<span class="badge badge-approved">อนุมัติแล้ว</span>';
+    if (st === 'ไม่อนุมัติ') return '<span class="badge badge-rejected">ไม่อนุมัติ</span>';
+    if (st === 'ยกเลิกแล้ว') return '<span class="badge badge-cancelled">ยกเลิกแล้ว</span>';
+    if (st === 'ขอยกเลิก (รออนุมัติ)') return '<span class="badge badge-cancel-req">ขอยกเลิก (รออนุมัติ)</span>';
+    return '<span class="badge badge-pending">รออนุมัติ</span>';
+  }
+
+  function openCancelModal(reqId, status) {
+    currentCancelReq = { reqId, status };
+    document.getElementById('cReasonInput').value = '';
+    if (status === 'รออนุมัติ') {
+      document.getElementById('cModalTitle').textContent = `ยกเลิกใบลา ${reqId}`;
+      document.getElementById('cModalDesc').textContent = 'ใบลานี้ยังไม่ได้รับการอนุมัติ คุณสามารถกดยกเลิกและรับสิทธิ์วันลาคืนได้ทันที';
+      document.getElementById('cReasonReq').classList.add('d-none');
+    } else {
+      document.getElementById('cModalTitle').textContent = `ส่งคำขอยกเลิกใบลา ${reqId}`;
+      document.getElementById('cModalDesc').textContent = 'ใบลานี้ได้รับการอนุมัติแล้ว ระบบจะส่งคำขอยกเลิกไปยังแอดมินเพื่อยืนยันการคืนสิทธิ์วันลา';
+      document.getElementById('cReasonReq').classList.remove('d-none');
+    }
+    cancelModalInstance.show();
+  }
+
+  function confirmEmployeeCancel() {
+    if (!currentCancelReq) return;
+    const reason = document.getElementById('cReasonInput').value.trim();
+    if (currentCancelReq.status === 'อนุมัติแล้ว' && !reason) {
+      showToast('กรุณาระบุเหตุผลการขอยกเลิกใบลา', 'error');
+      return;
+    }
+    cancelModalInstance.hide();
+    showLoading(true);
+    google.script.run.withSuccessHandler(res => {
+      showLoading(false);
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        initApp(res);
+      } else {
+        showToast((res && res.message) ? res.message : 'เกิดข้อผิดพลาด', 'error');
+      }
+    }).cancelLeaveByEmployee(APP.user.userId, currentCancelReq.reqId, reason);
+  }
+
+  document.getElementById('leaveForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const fileInput = document.getElementById('fFile');
+    const file = fileInput.files[0];
+
+    const sendPayload = (fileData) => {
+      const payload = {
+        userId: APP.user.userId,
+        leaveType: document.getElementById('fLeaveType').value,
+        reason: document.getElementById('fReason').value.trim(),
+        startDate: document.getElementById('fStartDate').value,
+        endDate: document.getElementById('fEndDate').value,
+        startHalfAfternoon: document.getElementById('fStartHalfPM').checked,
+        endHalfMorning: document.getElementById('fEndHalfAM').checked,
+        contactInfo: document.getElementById('fContact').value.trim(),
+        substituteName: document.getElementById('fSubstitute').value,
+        fileData
+      };
+      showLoading(true);
+      google.script.run.withSuccessHandler(res => {
+        showLoading(false);
+        if (res && res.success) {
+          showToast(res.message, 'success');
+          document.getElementById('leaveForm').reset();
+          if (fpStart) fpStart.clear();
+          if (fpEnd) fpEnd.clear();
+          document.getElementById('fWorkingDays').value = '0';
+          document.getElementById('formHardBlockAlert').classList.add('d-none');
+          document.getElementById('formSoftWarnAlert').classList.add('d-none');
+          document.getElementById('formInfoAlert').classList.add('d-none');
+          document.getElementById('certRequiredBadge').classList.add('d-none');
+          initApp(res);
+        } else {
+          showToast((res && res.message) ? res.message : 'เกิดข้อผิดพลาด', 'error');
+        }
+      }).submitLeaveRequest(payload);
+    };
+
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        showToast('ขนาดไฟล์ต้องไม่เกิน 5 MB', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        const base64 = ev.target.result.split(',')[1];
+        sendPayload({ name: file.name, mimeType: file.type, base64 });
+      };
+      reader.readAsDataURL(file);
+    } else {
+      sendPayload(null);
+    }
+  });
+
+  function renderAdminDashboard() {
+    const ad = APP.adminData;
+    document.getElementById('adminPendingBadge').textContent = ad.pendingRequests.length;
+
+    const pBody = document.getElementById('adminPendingBody');
+    if (ad.pendingRequests.length === 0) {
+      pBody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">ไม่มีรายการรอดำเนินการ</td></tr>';
+    } else {
+      pBody.innerHTML = ad.pendingRequests.map(r => {
+        const isCancelReq = r.status === 'ขอยกเลิก (รออนุมัติ)';
+        return `
+          <tr class="${isCancelReq ? 'table-warning' : (r.warningFlags ? 'table-danger' : '')}">
+            <td>${r.submittedAt}</td>
+            <td class="fw-semibold">${r.userName}</td>
+            <td>
+              ${statusBadge(r.status)}
+              <div class="fw-semibold mt-1">${r.leaveType}</div>
+            </td>
+            <td>${fmtDDMMYYYY(r.startDate)} – ${fmtDDMMYYYY(r.endDate)}</td>
+            <td class="text-center fw-bold">${r.workingDays}</td>
+            <td>
+              ${isCancelReq && r.adminNote ? `<div class="text-dark fw-semibold">${r.adminNote}</div>` : ''}
+              ${r.isContinuousHoliday ? '<span class="badge bg-warning text-dark me-1">ลาต่อเนื่อง</span>' : ''}
+              ${r.attachmentUrl ? '<span class="badge bg-info text-dark me-1">มีไฟล์แนบ</span>' : ''}
+              ${r.warningFlags ? `<div class="text-danger fw-bold mt-1">🚨 ${r.warningFlags}</div>` : ''}
+            </td>
+            <td class="text-center">
+              <button class="btn btn-primary btn-sm" onclick="openDetailModal('${r.requestId}')">
+                ${isCancelReq ? 'ตรวจคำขอยกเลิก' : 'ตรวจ & อนุมัติ'}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('adminOverviewBody').innerHTML = ad.overview.map(u => {
+      const s = u.stats;
+      const sickUsed = s.sick.approved + s.sick.pending;
+      const persUsed = s.personal.approved + s.personal.pending;
+      const contUsed = s.continuous.approved + s.continuous.pending;
+      const slipUsed = s.slips.approved + s.slips.pending;
+
+      const redAlert = sickUsed > s.sick.warnLimit || persUsed > s.personal.warnLimit || slipUsed > s.slips.warnLimit || contUsed >= s.continuous.quota || slipUsed >= s.slips.quota;
+      const yellowAlert = !redAlert && (sickUsed >= Math.floor(s.sick.warnLimit * 0.8) || persUsed >= Math.floor(s.personal.warnLimit * 0.8) || slipUsed >= Math.floor(s.slips.warnLimit * 0.8));
+
+      const rowCls = redAlert ? 'table-danger' : (yellowAlert ? 'table-warning' : '');
+      const statusHtml = redAlert
+        ? '<span class="badge bg-danger">เกินเกณฑ์ / เต็มโควตา</span>'
+        : (yellowAlert ? '<span class="badge bg-warning text-dark">ใกล้ถึงเกณฑ์</span>' : '<span class="badge bg-success">ปกติ</span>');
+
+      return `
+        <tr class="${rowCls}">
+          <td class="text-start fw-semibold">${u.nameTH}</td>
+          <td class="${sickUsed > s.sick.warnLimit ? 'text-danger fw-bold' : ''}">${s.sick.approved} / <strong class="text-primary">${s.sick.remaining}</strong></td>
+          <td class="${persUsed > s.personal.warnLimit ? 'text-danger fw-bold' : ''}">${s.personal.approved} / <strong class="text-primary">${s.personal.remaining}</strong></td>
+          <td class="${contUsed >= s.continuous.quota ? 'text-danger fw-bold' : ''}">${s.continuous.approved} / ${s.continuous.quota}</td>
+          <td class="${slipUsed > s.slips.warnLimit ? 'text-danger fw-bold' : ''}">${s.slips.approved} / ${s.slips.quota}</td>
+          <td>${s.slips.pending > 0 ? `<span class="badge bg-warning text-dark">${s.slips.pending}</span>` : '0'}</td>
+          <td>${statusHtml}</td>
+        </tr>
+      `;
+    }).join('');
+
+    document.getElementById('adminAllHistoryBody').innerHTML = ad.recentAll.map(r => `
+      <tr class="${r.status === 'ยกเลิกแล้ว' ? 'text-muted' : ''}">
+        <td><code>${r.requestId}</code></td>
+        <td>${r.userName}</td>
+        <td>${r.leaveType}</td>
+        <td>${fmtDDMMYYYY(r.startDate)} – ${fmtDDMMYYYY(r.endDate)}</td>
+        <td class="text-center">${r.workingDays}</td>
+        <td class="text-center">${r.isContinuousHoliday ? '<span class="badge bg-warning text-dark">ใช่</span>' : '-'}</td>
+        <td>${statusBadge(r.status)}</td>
+        <td class="text-center">
+          <button class="btn btn-outline-secondary btn-sm" onclick="openDetailModal('${r.requestId}')">ดูข้อมูล</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function openDetailModal(reqId) {
+    const r = APP.adminData.recentAll.find(x => x.requestId === reqId);
+    if (!r) return;
+    currentModalReqId = reqId;
+    document.getElementById('mReqId').textContent = reqId;
+
+    const wBox = document.getElementById('mWarningBox');
+    wBox.innerHTML = '🚨 แจ้งเตือนเงื่อนไข: ' + r.warningFlags;
+    wBox.classList.toggle('d-none', !r.warningFlags);
+
+    document.getElementById('mDetailsContent').innerHTML = `
+      <div class="col-md-6"><strong>ผู้ขอลา:</strong> ${r.userName}</div>
+      <div class="col-md-6"><strong>ประเภท:</strong> ${r.leaveType} ${statusBadge(r.status)}</div>
+      <div class="col-md-6"><strong>ช่วงวันที่ลา:</strong> ${fmtDDMMYYYY(r.startDate)} ถึง ${fmtDDMMYYYY(r.endDate)}</div>
+      <div class="col-md-6"><strong>จำนวนวันทำการ:</strong> ${r.workingDays} วัน (นับใบลา: ${r.slipCount})</div>
+      <div class="col-12"><strong>เหตุผล:</strong> ${r.reason}</div>
+      <div class="col-md-6"><strong>ติดต่อระหว่างลา:</strong> ${r.contactInfo}</div>
+      <div class="col-md-6"><strong>ผู้ปฏิบัติงานแทน:</strong> ${r.substituteName}</div>
+      <div class="col-12"><strong>ลาต่อเนื่องติดวันหยุด:</strong> ${r.isContinuousHoliday ? `<span class="text-danger fw-bold">ใช่ (${r.continuousDetail})</span>` : 'ไม่ใช่'}</div>
+      <div class="col-12"><strong>ไฟล์แนบ:</strong> ${r.attachmentUrl ? `<a href="${r.attachmentUrl}" target="_blank" class="btn btn-sm btn-outline-primary">เปิดดูไฟล์ (${r.attachmentName})</a>` : 'ไม่มีไฟล์แนบ'}</div>
+      ${r.approverName ? `<div class="col-12 text-muted"><strong>บันทึกล่าสุดโดย:</strong> ${r.approverName} เมื่อ ${r.approvedAt}</div>` : ''}
+      ${r.adminNote ? `<div class="col-12 text-dark"><strong>หมายเหตุ / ประวัติการยกเลิก:</strong> ${r.adminNote}</div>` : ''}
+    `;
+
+    document.getElementById('mAdminNote').value = '';
+    const actContainer = document.getElementById('mActionContainer');
+    const actBtns = document.getElementById('mActionButtons');
+
+    if (r.status === 'รออนุมัติ') {
+      actContainer.classList.remove('d-none');
+      actBtns.innerHTML = `
+        <button class="btn btn-danger btn-sm px-3" onclick="submitDecision('REJECT')">ไม่อนุมัติ</button>
+        <button class="btn btn-success btn-sm px-4 fw-bold" onclick="submitDecision('APPROVE')">อนุมัติใบลา</button>
+      `;
+    } else if (r.status === 'ขอยกเลิก (รออนุมัติ)') {
+      actContainer.classList.remove('d-none');
+      actBtns.innerHTML = `
+        <button class="btn btn-secondary btn-sm px-3" onclick="submitDecision('REJECT_CANCEL')">ไม่อนุมัติการยกเลิก (คงวันลา)</button>
+        <button class="btn btn-warning text-dark btn-sm px-4 fw-bold" onclick="submitDecision('APPROVE_CANCEL')">อนุมัติการยกเลิก (คืนสิทธิ์)</button>
+      `;
+    } else if (r.status === 'อนุมัติแล้ว') {
+      actContainer.classList.remove('d-none');
+      actBtns.innerHTML = `
+        <button class="btn btn-outline-danger btn-sm px-3" onclick="submitDecision('ADMIN_FORCE_CANCEL')">ยกเลิกใบลานี้ (คืนสิทธิ์โดยแอดมิน)</button>
+      `;
+    } else {
+      actContainer.classList.add('d-none');
+    }
+
+    detailModalInstance.show();
+  }
+
+  function submitDecision(decision) {
+    if (!currentModalReqId) return;
+    const note = document.getElementById('mAdminNote').value.trim();
+    showLoading(true);
+    google.script.run.withSuccessHandler(res => {
+      showLoading(false);
+      detailModalInstance.hide();
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        initApp(res);
+      } else {
+        showToast((res && res.message) ? res.message : 'เกิดข้อผิดพลาด', 'error');
+      }
+    }).processApproval(APP.user.userId, currentModalReqId, decision, note);
+  }
+</script>
+</body>
+</html>

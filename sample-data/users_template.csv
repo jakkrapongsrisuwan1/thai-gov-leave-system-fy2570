@@ -1,0 +1,7 @@
+UserID,NameTH,NameEN,PIN,Position,Role,Active
+ADM01,ผู้ดูแลระบบ,admin,123456,ผู้ดูแลระบบ,ADMIN,TRUE
+EMP01,นายสมชาย ใจดี,somchai,111111,พนักงานโครงการ,USER,TRUE
+EMP02,นางสาวสมหญิง รักงาน,somying,222222,พนักงานโครงการ,USER,TRUE
+EMP03,นายวิชัย มุ่งมั่น,wichai,333333,พนักงานโครงการ,USER,TRUE
+EMP04,นางสาวมานี มีสุข,manee,444444,พนักงานโครงการ,USER,TRUE
+EMP05,นายปิติ ยินดี,piti,555555,พนักงานโครงการ,USER,TRUE
