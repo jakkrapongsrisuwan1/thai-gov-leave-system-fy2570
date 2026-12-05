@@ -96,6 +96,6 @@ thai-gov-leave-system-fy2570/
 
 ## 🤝 Credits & License
 
-* **Author:** Jakkrapong Srisuwan — Geo-Informatics and Space Technology Development Agency (**GISTDA**)
+* **Author:** Jakkrapong Srisuwan — Geo-Informatics
 * **AI Co-Developer:** **Gemini Neon**
 * **License:** เผยแพร่ภายใต้สัญญาอนุญาต [MIT License](LICENSE) สามารถนำไปใช้งาน ดัดแปลง และพัฒนาต่อได้อย่างอิสระโดยระบุเครดิตผู้พัฒนา
